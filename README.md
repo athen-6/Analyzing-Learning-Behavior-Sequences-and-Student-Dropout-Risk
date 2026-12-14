@@ -25,9 +25,11 @@ py -3.13 -m venv .venv
 & '.\.venv\Scripts\python.exe' main.py
 ```
 
-Chọn `.venv\Scripts\python.exe` cho notebook. Đặt 7 tệp CSV gốc vào `data/raw/`, hoặc để thư mục `open+university+learning+analytics+dataset` cạnh thư mục dự án. Nếu muốn dùng một thư mục khác, đặt biến môi trường `OULAD_RAW_DIR` trước khi mở VS Code.
+Chọn `.venv\Scripts\python.exe` cho notebook. Đặt đủ 7 tệp CSV gốc vào `data/raw/` hoặc `data_raw/` trong thư mục dự án. Pipeline cũng nhận thư mục `data_raw/` cạnh project và thư mục `open+university+learning+analytics+dataset` cạnh project. Nếu muốn dùng thư mục khác, đặt biến môi trường `OULAD_RAW_DIR` trước khi mở VS Code. Không trộn các tệp từ nhiều bản OULAD.
 
-Notebook đầu kiểm tra dữ liệu và tạo các bảng Parquet nếu chưa có. Đặt `tao_lai = True` khi cần thay thế dữ liệu đã xử lý. Có thể chạy `python main.py --xu-ly` để tạo lại các bảng này từ Terminal.
+Notebook đầu kiểm tra dữ liệu và tạo các bảng Parquet nếu chưa có. Đặt `tao_lai = True` khi cần thay thế dữ liệu đã xử lý. Có thể chạy `python main.py --xu-ly` để tạo lại các bảng từ Terminal. Pipeline lưu báo cáo chất lượng tại `data/clean/quality_*.parquet` (danh sách nguồn, giá trị thiếu, thống kê từng lớp, tình trạng cohort và các kiểm tra hợp lệ).
+
+Các bảng dùng chung được tạo theo từng lượt đăng ký môn học, khóa bởi `code_module`, `code_presentation`, `id_student`. PrefixSpan/SPADE dùng `data/analysis/vy/sequences.parquet`; Apriori/FP-Growth dùng hai bảng giao dịch `data/analysis/thu/transactions_4w.parquet` và `transactions_full.parquet`; Decision Tree, Naive Bayes và K-Means dùng `data/analysis/ngoc/features_4w.parquet` cùng `cohort_4w.parquet`. Mọi thành viên cần chạy notebook tiền xử lý trước khi chạy notebook phụ trách.
 
 Ba notebook còn lại hiện bảng và hình ngay dưới ô code. Chạy lại không thay đổi tệp Excel, các hình PNG đã lưu hay hai mô hình trên máy. Thời gian đo trong notebook có thể khác thời gian trong Excel. Muốn kiểm tra riêng hai thuật toán chuỗi trên ví dụ nhỏ, chạy `python -m unittest discover -s tests`.
 
