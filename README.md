@@ -1,6 +1,6 @@
 # Phân tích chuỗi hành vi học tập và nguy cơ bỏ học
 
-Đồ án Khai thác dữ liệu sử dụng **Open University Learning Analytics Dataset (OULAD)**. Nhóm đã chuẩn bị dữ liệu cho bốn câu hỏi nghiên cứu. Các notebook chuyên môn chưa chạy khai phá mẫu, huấn luyện hay phân cụm.
+Đồ án Khai thác dữ liệu sử dụng **Open University Learning Analytics Dataset (OULAD)**. Nhóm đã chạy bốn câu hỏi nghiên cứu trên dữ liệu OULAD. Xem [tổng hợp Bước 3](reports/TONG_HOP.md) để đối chiếu phạm vi, kết quả và hạn chế.
 
 ## Chạy thử trong VS Code
 
@@ -65,7 +65,28 @@ Giữ nguyên bản gốc. Ghi lý do và số bản ghi chịu ảnh hưởng k
 | Ngọc | [RQ3](notebooks/ngoc/04_phan_lop.ipynb) | So sánh Decision Tree và Naive Bayes với dữ liệu bốn tuần đầu | `classification/` |
 | Ngọc | [RQ4](notebooks/ngoc/05_phan_cum.ipynb) | Phân cụm K-Means, so sánh tỷ lệ bỏ học và tổng hợp báo cáo | `clustering/` |
 
-Dự kiến triển khai SPADE bằng Python trong `sequence_mining/` ở Bước 3. Các thư viện cho Word và Streamlit đã được liệt kê để chuẩn bị cho giai đoạn sau.
+## Bước 3 · Chạy và kiểm tra kết quả
+
+Mở notebook tương ứng và chọn **Run All** để đọc các bảng và biểu đồ đã lưu. Đặt `chay_lai = True` để tính lại. Khi dùng mã nguồn trên máy khác, hãy chạy Bước 2 trước nếu muốn tính lại. Các notebook không nhúng danh sách cá nhân hay kết quả giả lập.
+
+Chạy từng phần từ thư mục gốc bằng Python của dự án, sau khi chọn môi trường ở VS Code.
+
+```powershell
+python -m unittest sequence_mining.test_algorithms
+python -m sequence_mining.run
+python -m sequence_mining.plots
+python -m eda.run
+python -m association_rules.run
+python -m association_rules.plots
+python -m classification.run
+python -m classification.plots
+python -m clustering.run
+python -m clustering.plots
+```
+
+Nếu Terminal chưa kích hoạt môi trường, thay `python` bằng `& 'E:\OULAD-venv\Scripts\python.exe'`. Chương trình dùng hạt giống 42 cho bước chia dữ liệu và các thuật toán có yếu tố ngẫu nhiên. Khi đo trên máy này, số luồng OpenBLAS, MKL và OpenMP được đặt bằng 1. Thời gian chạy thay đổi theo máy và tải hệ thống.
+
+PrefixSpan và SPADE trong `sequence_mining/algorithms.py` xử lý các tập mục cùng ngày. Các phần phân tích khác dùng mlxtend và scikit-learn. Thư mục `reports/` chứa bảng số liệu và nhận xét theo từng câu hỏi. Các hình lưu ở `figures/` với độ phân giải 300 dpi. Mô hình, dự đoán và nhãn cụm riêng từng lượt chỉ lưu trên máy.
 
 ## Git tại máy
 
@@ -84,17 +105,17 @@ Chỉ chạy một lần từ thư mục gốc nếu chưa có `.git/`. Tên tro
 
 ```powershell
 git init -b main
-git add -- .gitignore .gitattributes .vscode requirements.txt README.md main.py utils data preprocessing reports/preprocessing figures/preprocessing notebooks/00_kiem_tra.ipynb notebooks/00_tien_xu_ly.ipynb
+git add -- .gitignore .gitattributes .vscode requirements.txt README.md main.py utils data preprocessing reports/preprocessing figures/preprocessing reports/TONG_HOP.md notebooks/00_kiem_tra.ipynb notebooks/00_tien_xu_ly.ipynb
 git commit -m "chore: khoi tao du an OULAD va cau hinh VS Code"
 
 git add -- notebooks/vy sequence_mining reports/sequence_mining figures/sequence_mining
-git commit -m "chore(vy): tao khung notebook khai pha chuoi RQ1"
+git commit -m "chore(vy): them notebook khai pha chuoi RQ1"
 
 git add -- notebooks/thu eda association_rules reports/eda reports/association_rules figures/eda figures/association_rules
-git commit -m "chore(thu): tao khung notebook EDA va luat ket hop RQ2"
+git commit -m "chore(thu): them notebook EDA va luat ket hop RQ2"
 
 git add -- notebooks/ngoc classification clustering reports/classification reports/clustering figures/classification figures/clustering
-git commit -m "chore(ngoc): tao khung notebook phan lop RQ3 va phan cum RQ4"
+git commit -m "chore(ngoc): them notebook phan lop RQ3 va phan cum RQ4"
 ```
 
 </details>
