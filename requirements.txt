@@ -10,6 +10,7 @@ prefixspan==0.5.2
 mlxtend==0.24.0
 scikit-learn==1.10.0
 joblib==1.6.0
+threadpoolctl==3.8.0
 
 # Notebook trên VS Code
 ipykernel==7.4.0
