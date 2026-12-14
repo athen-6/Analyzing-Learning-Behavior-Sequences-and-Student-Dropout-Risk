@@ -45,7 +45,8 @@ def read_sources(temp: Path):
             raise ValueError("Nhật ký VLE có ô khuyết. Cần kiểm tra trước khi gộp.")
         # Mỗi khối cần tên tệp riêng để lần ghi sau không ghi đè khối trước.
         table = pa.Table.from_pandas(part, preserve_index=False)
-        partitioning = ds.partitioning(table.schema.select(COURSE), flavor="hive")
+        partition_schema = pa.schema([table.schema.field(name) for name in COURSE])
+        partitioning = ds.partitioning(partition_schema, flavor="hive")
         ds.write_dataset(
             table,
             base_dir=temp,

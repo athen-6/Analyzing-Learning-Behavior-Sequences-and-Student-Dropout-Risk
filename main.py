@@ -206,6 +206,9 @@ def tien_xu_ly(luu=False):
 
 
 if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     if not check_setup():
         sys.exit(1)
     if "--xu-ly" in sys.argv:
