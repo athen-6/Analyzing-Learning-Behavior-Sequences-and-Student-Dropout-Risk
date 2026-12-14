@@ -1,0 +1,45 @@
+# Dữ liệu OULAD và các bảng trung gian
+data/raw/*.csv
+data/raw/*
+!data/raw/.gitkeep
+data/clean/*
+!data/clean/.gitkeep
+data/analysis/**
+!data/analysis/**/
+!data/analysis/**/.gitkeep
+data_raw/
+data_clean/
+data_analysis/
+open+university+learning+analytics+dataset/
+assessments.csv
+courses.csv
+studentAssessment.csv
+studentInfo.csv
+studentRegistration.csv
+studentVle.csv
+vle.csv
+*.parquet
+*.zip
+
+# Môi trường Python và Jupyter
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.pytest_cache/
+.ruff_cache/
+.env
+.env.*
+.streamlit/secrets.toml
+*.pkl
+*.joblib
+
+# Chỉ chia sẻ cấu hình dùng chung
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+*.code-workspace
+.DS_Store
+Thumbs.db
+~$*

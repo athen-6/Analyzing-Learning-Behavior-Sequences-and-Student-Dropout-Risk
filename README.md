@@ -1,0 +1,88 @@
+# Phân tích chuỗi hành vi học tập và nguy cơ bỏ học
+
+Đồ án Khai thác dữ liệu sử dụng **Open University Learning Analytics Dataset (OULAD)**. Ở Bước 1, nhóm thiết lập môi trường, kiểm tra vị trí dữ liệu và chuẩn bị notebook cho bốn câu hỏi nghiên cứu. Chưa có kết quả thực nghiệm.
+
+## Chạy thử trong VS Code
+
+1. Mở thư mục `OULAD-Data-Mining` trong VS Code. Trên máy đã cấu hình ổ E, mở `OULAD.code-workspace` để dùng môi trường riêng của dự án.
+2. Mở [notebook kiểm tra](notebooks/00_kiem_tra.ipynb), nhấn **Select Kernel** và chọn môi trường Python 3.13 đã cài các thư viện. Trên máy dùng ổ E, đường dẫn là `E:\OULAD-venv\Scripts\python.exe`.
+3. Chọn **Run All**. Kiểm tra đường dẫn Python, vị trí bộ dữ liệu, đủ 7 tệp và phiên bản các thư viện. Lệnh này chỉ kiểm tra tên tệp, chưa đọc hay thay đổi nội dung CSV.
+
+Có thể kiểm tra từ Terminal PowerShell tại thư mục gốc mà không cần kích hoạt môi trường.
+
+```powershell
+& 'E:\OULAD-venv\Scripts\python.exe' main.py
+& 'E:\OULAD-venv\Scripts\python.exe' -m pip check
+```
+
+### Cài trên máy khác
+
+Cài Python 3.13 cùng hai tiện ích **Python** và **Jupyter** của VS Code. Tạo môi trường mới tại thư mục gốc và chọn `.venv\Scripts\python.exe` làm kernel.
+
+```powershell
+py -3.13 -m venv .venv
+& '.\.venv\Scripts\python.exe' -m pip install -r requirements.txt
+& '.\.venv\Scripts\python.exe' main.py
+```
+
+## Dữ liệu dùng chung
+
+[Hàm chọn thư mục](utils/paths.py) dùng một nguồn duy nhất. Nếu đã đặt biến môi trường `OULAD_RAW_DIR`, chương trình sẽ dùng đường dẫn đó. Nếu không, chương trình tìm CSV trong `data/raw/`. Khi thư mục này chưa có CSV, chương trình tìm thư mục `open+university+learning+analytics+dataset` nằm cạnh dự án. Không cần chép thêm bộ dữ liệu.
+
+Bộ gốc gồm `assessments.csv`, `courses.csv`, `studentAssessment.csv`, `studentInfo.csv`, `studentRegistration.csv`, `studentVle.csv` và `vle.csv`.
+
+| Đường dẫn | Nội dung |
+| --- | --- |
+| `data/raw/` | Nơi đặt 7 tệp gốc khi không dùng thư mục tải về |
+| `data/clean/` | Dữ liệu sau tiền xử lý chung |
+| `data/analysis/{vy,thu,ngoc}/` | Đầu vào riêng cho từng phần phân tích |
+| `preprocessing/` | Mã chuẩn bị dữ liệu ở Bước 2 |
+| `utils/` | Đường dẫn, bảng màu và hàm lưu hình PNG ở 300 dpi |
+| `reports/<tên phần>/` | Nhật ký xử lý và bảng kết quả tổng hợp |
+| `figures/<tên phần>/` | Biểu đồ theo từng phần |
+
+Giữ nguyên bản gốc. Ghi lý do và số bản ghi chịu ảnh hưởng khi xử lý giá trị khuyết, ngoại lệ hoặc khi xác định đối tượng nghiên cứu. Chỉ đưa các chỉ số do chương trình xuất ra vào báo cáo. Các thư mục dữ liệu được loại khỏi Git, trừ tệp `.gitkeep` giữ cấu trúc.
+
+## Phân công và câu hỏi nghiên cứu
+
+| Phụ trách | Notebook | Mục tiêu | Module |
+| --- | --- | --- | --- |
+| Vy | [RQ1](notebooks/vy/01_khai_pha_chuoi.ipynb) | Đối chiếu PrefixSpan và SPADE theo ngưỡng support, so sánh chuỗi giữa các nhóm kết quả | `sequence_mining/` |
+| Thư | [EDA](notebooks/thu/02_eda.ipynb) | Khảo sát nhãn, hoạt động theo tuần và tài nguyên học tập | `eda/` |
+| Thư | [RQ2](notebooks/thu/03_luat_ket_hop.ipynb) | So sánh Apriori và FP-Growth, phân tích luật có vế phải là Withdrawn | `association_rules/` |
+| Ngọc | [RQ3](notebooks/ngoc/04_phan_lop.ipynb) | So sánh Decision Tree và Naive Bayes với dữ liệu bốn tuần đầu | `classification/` |
+| Ngọc | [RQ4](notebooks/ngoc/05_phan_cum.ipynb) | Phân cụm K-Means, so sánh tỷ lệ bỏ học và tổng hợp báo cáo | `clustering/` |
+
+Dự kiến triển khai SPADE bằng Python trong `sequence_mining/` ở Bước 3. Các thư viện cho Word và Streamlit đã được liệt kê để chuẩn bị cho giai đoạn sau.
+
+## Git tại máy
+
+Kiểm tra trạng thái và lịch sử. Lệnh cuối cho biết quy tắc nào đang loại tệp CSV khỏi Git.
+
+```powershell
+git status --short --branch
+git log --oneline
+git check-ignore -v data/raw/studentVle.csv
+```
+
+<details>
+<summary>Lệnh khởi tạo cho bản mã nguồn chưa có Git</summary>
+
+Chỉ chạy một lần từ thư mục gốc nếu chưa có `.git/`. Tên trong ngoặc ở thông điệp commit đánh dấu phần việc. Git ghi tác giả theo tài khoản thực tế trên máy.
+
+```powershell
+git init -b main
+git add -- .gitignore .gitattributes .vscode requirements.txt README.md main.py utils data preprocessing reports/preprocessing figures/preprocessing notebooks/00_kiem_tra.ipynb
+git commit -m "chore: khoi tao du an OULAD va cau hinh VS Code"
+
+git add -- notebooks/vy sequence_mining reports/sequence_mining figures/sequence_mining
+git commit -m "chore(vy): tao khung notebook khai pha chuoi RQ1"
+
+git add -- notebooks/thu eda association_rules reports/eda reports/association_rules figures/eda figures/association_rules
+git commit -m "chore(thu): tao khung notebook EDA va luat ket hop RQ2"
+
+git add -- notebooks/ngoc classification clustering reports/classification reports/clustering figures/classification figures/clustering
+git commit -m "chore(ngoc): tao khung notebook phan lop RQ3 va phan cum RQ4"
+```
+
+</details>
