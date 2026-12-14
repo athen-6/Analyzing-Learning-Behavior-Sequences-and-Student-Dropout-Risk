@@ -1,6 +1,6 @@
 # Phân tích chuỗi hành vi học tập và nguy cơ bỏ học
 
-Đồ án Khai thác dữ liệu sử dụng **Open University Learning Analytics Dataset (OULAD)**. Ở Bước 1, nhóm thiết lập môi trường, kiểm tra vị trí dữ liệu và chuẩn bị notebook cho bốn câu hỏi nghiên cứu. Chưa có kết quả thực nghiệm.
+Đồ án Khai thác dữ liệu sử dụng **Open University Learning Analytics Dataset (OULAD)**. Nhóm đã chuẩn bị dữ liệu cho bốn câu hỏi nghiên cứu. Các notebook chuyên môn chưa chạy khai phá mẫu, huấn luyện hay phân cụm.
 
 ## Chạy thử trong VS Code
 
@@ -24,6 +24,18 @@ py -3.13 -m venv .venv
 & '.\.venv\Scripts\python.exe' -m pip install -r requirements.txt
 & '.\.venv\Scripts\python.exe' main.py
 ```
+
+## Bước 2 · Tiền xử lý
+
+Mở [notebook tiền xử lý](notebooks/00_tien_xu_ly.ipynb) trong VS Code để xem nguồn, tình trạng khuyết, chuỗi theo ngày, giao dịch và đặc trưng dự báo. Xem [quy tắc xử lý và bảng đối chiếu](reports/preprocessing/README.md).
+
+Trên máy đã có bảng Parquet, chọn **Run All** để xem kết quả. Sau khi lấy mã nguồn từ Git, cần tạo lại các bảng từ 7 CSV. Chạy lệnh sau trong thư mục gốc hoặc đặt `chay_lai = True` trong notebook.
+
+```powershell
+& 'E:\OULAD-venv\Scripts\python.exe' -m preprocessing.run
+```
+
+Nếu dùng môi trường khác, thay đường dẫn trên bằng Python của môi trường đó. Lệnh chia nhật ký thành từng phần trên ổ tạm, kiểm tra rồi ghi các tệp dẫn xuất vào `data/` và `reports/preprocessing/`. Lần chạy sau thay thế các tệp cùng tên. Giữ các bảng Parquet trên máy, chỉ commit mã nguồn và kết quả kiểm tra tổng hợp.
 
 ## Dữ liệu dùng chung
 
@@ -72,7 +84,7 @@ Chỉ chạy một lần từ thư mục gốc nếu chưa có `.git/`. Tên tro
 
 ```powershell
 git init -b main
-git add -- .gitignore .gitattributes .vscode requirements.txt README.md main.py utils data preprocessing reports/preprocessing figures/preprocessing notebooks/00_kiem_tra.ipynb
+git add -- .gitignore .gitattributes .vscode requirements.txt README.md main.py utils data preprocessing reports/preprocessing figures/preprocessing notebooks/00_kiem_tra.ipynb notebooks/00_tien_xu_ly.ipynb
 git commit -m "chore: khoi tao du an OULAD va cau hinh VS Code"
 
 git add -- notebooks/vy sequence_mining reports/sequence_mining figures/sequence_mining
