@@ -17,17 +17,17 @@ Mở [bản tổng hợp](reports/TONG_HOP.md) để xem nhận xét chung. [T�
 
 Mở thư mục dự án, chọn kernel Python 3.13 rồi chạy lần lượt bốn notebook từ trên xuống. Nếu dùng máy đã cài môi trường ở ổ E, mở `OULAD.code-workspace` và chọn `E:\OULAD-venv\Scripts\python.exe`. Tệp workspace chỉ có trên máy đã thiết lập.
 
-Trên máy khác, cài hai tiện ích Python và Jupyter rồi chạy trong PowerShell ở thư mục dự án.
+Trên Windows, tạo môi trường Python ở đường dẫn ngắn để tránh giới hạn độ dài đường dẫn khi cài các gói như NumPy. Mở PowerShell tại thư mục dự án rồi chạy:
 
 ```powershell
-py -3.13 -m venv .venv
-& '.\.venv\Scripts\python.exe' -m pip install -r requirements.txt
-& '.\.venv\Scripts\python.exe' main.py
+py -3.13 -m venv "$env:USERPROFILE\oulad-venv"
+& "$env:USERPROFILE\oulad-venv\Scripts\python.exe" -m pip install -r requirements.txt
+& "$env:USERPROFILE\oulad-venv\Scripts\python.exe" main.py
 ```
 
-Chọn `.venv\Scripts\python.exe` cho notebook. Đặt đủ 7 tệp CSV gốc vào `data/raw/` hoặc `data_raw/` trong thư mục dự án. Pipeline cũng nhận thư mục `data_raw/` cạnh project và thư mục `open+university+learning+analytics+dataset` cạnh project. Nếu muốn dùng thư mục khác, đặt biến môi trường `OULAD_RAW_DIR` trước khi mở VS Code. Không trộn các tệp từ nhiều bản OULAD.
+Trong VS Code, chọn interpreter `$env:USERPROFILE\oulad-venv\Scripts\python.exe` cho notebook. Đặt đủ 7 tệp CSV gốc vào `data/raw/` hoặc `data_raw/` trong thư mục dự án. Pipeline cũng nhận thư mục `data_raw/` cạnh project và thư mục `open+university+learning+analytics+dataset` cạnh project. Nếu muốn dùng thư mục khác, đặt biến môi trường `OULAD_RAW_DIR` trước khi mở VS Code. Không trộn các tệp từ nhiều bản OULAD.
 
-Notebook đầu kiểm tra dữ liệu và tạo các bảng Parquet nếu chưa có. Đặt `tao_lai = True` khi cần thay thế dữ liệu đã xử lý. Có thể chạy `python main.py --xu-ly` để tạo lại các bảng từ Terminal. Pipeline lưu báo cáo chất lượng tại `data/clean/quality_*.parquet` (danh sách nguồn, giá trị thiếu, thống kê từng lớp, tình trạng cohort và các kiểm tra hợp lệ).
+Notebook đầu kiểm tra dữ liệu và tạo các bảng Parquet nếu chưa có. Đặt `tao_lai = True` khi cần thay thế dữ liệu đã xử lý. Có thể chạy `& "$env:USERPROFILE\oulad-venv\Scripts\python.exe" main.py --xu-ly` để tạo lại các bảng từ Terminal. Pipeline lưu báo cáo chất lượng tại `data/clean/quality_*.parquet` (danh sách nguồn, giá trị thiếu, thống kê từng lớp, tình trạng cohort và các kiểm tra hợp lệ).
 
 Các bảng dùng chung được tạo theo từng lượt đăng ký môn học, khóa bởi `code_module`, `code_presentation`, `id_student`. PrefixSpan/SPADE dùng `data/analysis/vy/sequences.parquet`; Apriori/FP-Growth dùng hai bảng giao dịch `data/analysis/thu/transactions_4w.parquet` và `transactions_full.parquet`; Decision Tree, Naive Bayes và K-Means dùng `data/analysis/ngoc/features_4w.parquet` cùng `cohort_4w.parquet`. Mọi thành viên cần chạy notebook tiền xử lý trước khi chạy notebook phụ trách.
 
