@@ -188,6 +188,17 @@ def tien_xu_ly(luu=False):
             raise ValueError("Tệp gốc thay đổi trong lúc chạy. Chưa xuất kết quả.")
         sources["sha256"] = sources["file"].map(before)
         status = cohort.groupby("status", as_index=False).size().rename(columns={"size": "rows"})
+        quality_reports = {
+            "source_inventory": sources,
+            "missing_values": missing,
+            "course_stats": stats,
+            "cohort_status": status,
+            "validation_checks": checks,
+        }
+        for name, frame in quality_reports.items():
+            frame.to_parquet(
+                clean / f"quality_{name}.parquet", index=False, compression="zstd"
+            )
         if luu:
             publish(output)
         print(f"Đã kiểm tra {len(checks)} điều kiện trong {perf_counter() - start:.2f} giây.")
