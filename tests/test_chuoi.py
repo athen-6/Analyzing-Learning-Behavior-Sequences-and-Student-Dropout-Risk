@@ -3,7 +3,7 @@ from itertools import combinations, product
 
 import numpy as np
 
-from sequence_mining.algorithms import prefixspan, spade
+from notebooks.vy.chuoi import prefixspan, spade
 
 
 def brute_force(days, min_count):

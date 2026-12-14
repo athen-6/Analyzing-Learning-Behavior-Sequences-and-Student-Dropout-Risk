@@ -4,5 +4,10 @@
     "files.insertFinalNewline": true,
     "python.analysis.extraPaths": [
         "${workspaceFolder}"
-    ]
+    ],
+    "files.exclude": {
+        "**/.gitkeep": true,
+        "**/__pycache__": true,
+        "**/.ipynb_checkpoints": true
+    }
 }

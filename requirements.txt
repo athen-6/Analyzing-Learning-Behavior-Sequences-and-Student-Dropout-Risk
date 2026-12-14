@@ -6,7 +6,6 @@ matplotlib==3.11.2
 seaborn==0.13.2
 
 # Khai phá chuỗi, luật kết hợp, phân lớp và phân cụm
-prefixspan==0.5.2
 mlxtend==0.24.0
 scikit-learn==1.10.0
 joblib==1.6.0
