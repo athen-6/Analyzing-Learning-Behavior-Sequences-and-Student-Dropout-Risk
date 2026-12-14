@@ -3,6 +3,8 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pyarrow as pa
+import pyarrow.dataset as ds
 
 from utils.chung import COURSE, CSV_FILES, KEY, RAW
 
@@ -31,14 +33,28 @@ def read_sources(temp: Path):
     # Chia nhật ký theo lớp trên ổ tạm để không phải nạp toàn bộ vào RAM.
     rows = clicks = 0
     nulls = None
-    for part in pd.read_csv(RAW / "studentVle.csv", chunksize=150_000, **READ):
+    temp.mkdir(parents=True, exist_ok=True)
+    for chunk_id, part in enumerate(
+        pd.read_csv(RAW / "studentVle.csv", chunksize=150_000, **READ)
+    ):
         rows += len(part)
         clicks += int(part["sum_click"].sum())
         counts = part.isna().sum()
         nulls = counts if nulls is None else nulls + counts
         if counts.any():
             raise ValueError("Nhật ký VLE có ô khuyết. Cần kiểm tra trước khi gộp.")
-        part.to_parquet(temp, partition_cols=COURSE, index=False, compression="zstd")
+        # Mỗi khối cần tên tệp riêng để lần ghi sau không ghi đè khối trước.
+        table = pa.Table.from_pandas(part, preserve_index=False)
+        partitioning = ds.partitioning(table.schema.select(COURSE), flavor="hive")
+        ds.write_dataset(
+            table,
+            base_dir=temp,
+            format="parquet",
+            partitioning=partitioning,
+            basename_template=f"chunk-{chunk_id:06d}-{{i}}.parquet",
+            existing_data_behavior="overwrite_or_ignore",
+            file_options=ds.ParquetFileFormat().make_write_options(compression="zstd"),
+        )
 
     sizes.append(("studentVle.csv", rows, len(nulls), (RAW / "studentVle.csv").stat().st_size))
     missing.extend(("studentVle.csv", col, count) for col, count in nulls.items())
