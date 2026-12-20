@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import joblib
+import numpy as np
 import pandas as pd
 import streamlit as st
 
@@ -34,6 +35,11 @@ FEATURE_HELP = {
     'submissions_4w': 'Số bài đã nộp trong 4 tuần',
     'submission_days_4w': 'Số ngày có nộp bài trong 4 tuần',
 }
+
+# Ngưỡng mức nguy cơ, tính trên tỷ lệ bỏ học thực tế của các lượt học tương tự.
+# Tỷ lệ chung của nhóm đủ điều kiện là khoảng 18,3%.
+LOW_RISK = 0.15
+HIGH_RISK = 0.25
 
 st.set_page_config(page_title='OULAD | Dự đoán bỏ học', page_icon='🌷', layout='wide')
 
@@ -132,14 +138,70 @@ def model_ready(name: str):
     return path.is_file()
 
 
-@st.cache_data(show_spinner=False)
-def sample_features():
-    feature_path = NGOC / 'features_4w.parquet'
-    cohort_path = NGOC / 'cohort_4w.parquet'
-    features = read_parquet(feature_path, stamp(feature_path))
-    cohort = read_parquet(cohort_path, stamp(cohort_path), KEY + ['eligible'])
-    merged = features.merge(cohort, on=KEY, validate='1:1')
-    return merged.loc[merged['eligible'], FEATURES].reset_index(drop=True)
+@st.cache_resource(show_spinner=False)
+def early_data():
+    """Đọc lại đúng tập dữ liệu và cách chia train/test như lúc huấn luyện."""
+    from notebooks.ngoc.du_bao import load_early, split
+    x, y, keys = load_early()
+    train, test, _ = split(x, y, keys)
+    part = np.full(len(x), 'train', dtype=object)
+    part[test] = 'test'
+    data = x[FEATURES].copy()
+    data['withdrawn'] = y.astype(int).values
+    data['tap'] = part
+    return data
+
+
+@st.cache_resource(show_spinner=False)
+def calibration():
+    """Tính tỷ lệ bỏ học thực tế trên tập huấn luyện cho từng vùng điểm của mô hình.
+
+    Cây dùng class_weight balanced nên điểm của cây bị đẩy lên quanh 50%,
+    còn Naive Bayes cho điểm rất cực đoan. Vì vậy giao diện không đọc điểm thô
+    như xác suất mà tra xem các lượt học rơi vào cùng vùng có bao nhiêu % bỏ học thật.
+    """
+    data = early_data()
+    train = data[data['tap'] == 'train']
+    x_train, y_train = train[FEATURES], train['withdrawn']
+    info = {'base': float(y_train.mean()), 'upper': train[FEATURES].quantile(0.995)}
+
+    tree = load_model(NGOC / MODELS['Decision Tree cải tiến'], stamp(NGOC / MODELS['Decision Tree cải tiến']))
+    leaf = tree.apply(x_train[list(tree.feature_names_in_)])
+    info['tree'] = y_train.groupby(leaf).agg(['mean', 'size'])
+
+    nb = load_model(NGOC / MODELS['Gaussian Naive Bayes'], stamp(NGOC / MODELS['Gaussian Naive Bayes']))
+    score = nb.predict_proba(x_train[list(nb.feature_names_in_)])[:, 1]
+    edges = np.unique(np.quantile(score, np.linspace(0, 1, 11)))
+    bins = np.clip(np.searchsorted(edges, score, side='right') - 1, 0, len(edges) - 2)
+    info['nb_edges'] = edges
+    info['nb'] = y_train.groupby(bins).agg(['mean', 'size'])
+    return info
+
+
+def similar_rate(name, model, frame):
+    """Trả về tỷ lệ bỏ học thực tế và số lượt học tương tự trên tập huấn luyện."""
+    cal = calibration()
+    if name == 'Decision Tree cải tiến':
+        leaf = int(model.apply(frame)[0])
+        row = cal['tree'].loc[leaf]
+    else:
+        score = model.predict_proba(frame)[0, list(model.classes_).index(1)]
+        edges = cal['nb_edges']
+        b = int(np.clip(np.searchsorted(edges, score, side='right') - 1, 0, len(edges) - 2))
+        row = cal['nb'].loc[b]
+    return float(row['mean']), int(row['size'])
+
+
+def risk_level(rate):
+    if rate >= HIGH_RISK:
+        return 'Cao', 'error'
+    if rate >= LOW_RISK:
+        return 'Trung bình', 'warning'
+    return 'Thấp', 'success'
+
+
+def pct(v):
+    return f'{v * 100:.1f}%'.replace('.', ',')
 
 
 def comparison_table():
@@ -175,7 +237,25 @@ def validate_values(v):
             errors.append(f'Tuần {i} có lượt nhấp thì nên có ít nhất 1 ngày hoạt động.')
     if v['days_4w'] == 0 and (v['sites_4w'] > 0 or v['types_4w'] > 0):
         errors.append('Nếu không có ngày hoạt động thì không nên có tài nguyên đã truy cập.')
+    if v['clicks_4w'] > 0 and v['sites_4w'] == 0:
+        errors.append('Có lượt nhấp thì phải truy cập ít nhất 1 tài nguyên.')
+    if v['sites_4w'] > 0 and v['types_4w'] == 0:
+        errors.append('Có tài nguyên đã truy cập thì phải có ít nhất 1 loại tài nguyên.')
+    for i in range(1, 5):
+        if v[f'days_w{i}'] > 0 and v[f'clicks_w{i}'] == 0:
+            errors.append(f'Tuần {i} có ngày hoạt động thì phải có ít nhất 1 lượt nhấp.')
     return errors
+
+
+def range_warnings(v):
+    """Cảnh báo khi giá trị nhập vượt xa những gì có trong dữ liệu huấn luyện."""
+    try:
+        upper = calibration()['upper']
+    except Exception:
+        return []
+    names = {'clicks_4w': 'tổng lượt nhấp', 'sites_4w': 'số tài nguyên', 'submissions_4w': 'số bài đã nộp'}
+    return [f'Giá trị {label} ({int(v[c])}) lớn hơn hầu hết dữ liệu huấn luyện (99,5% lượt học dưới {int(upper[c])}), '
+            'kết quả có thể kém tin cậy.' for c, label in names.items() if v[c] > upper[c]]
 
 
 def input_block(default=None):
@@ -234,23 +314,36 @@ def prediction_card(name: str, values: dict):
         raise ValueError('Tên đặc trưng của mô hình không khớp với giao diện hiện tại.')
     frame = feature_dataframe(values, fields)
     pred = int(model.predict(frame)[0])
-    score = None
-    if hasattr(model, 'predict_proba') and 1 in getattr(model, 'classes_', []):
-        idx = list(model.classes_).index(1)
-        score = float(model.predict_proba(frame)[0, idx])
+    score = float(model.predict_proba(frame)[0, list(model.classes_).index(1)])
+    rate, size = similar_rate(name, model, frame)
+    level, kind = risk_level(rate)
 
     with st.container(border=True):
         st.subheader(name)
-        if pred == 1:
-            st.error('Kết quả: có nguy cơ bỏ học')
-            short = 'Mô hình đang nghiêng về nhóm Withdrawn.'
-        else:
-            st.success('Kết quả: chưa dự đoán bỏ học')
-            short = 'Mô hình đang nghiêng về nhóm không bỏ học.'
-        st.caption(short)
-        if score is not None:
-            st.metric('Điểm đầu ra lớp Withdrawn', f'{score:.2%}')
-            st.caption('Đây là điểm xác suất do mô hình trả về, dùng để tham khảo chứ không phải kết luận chắc chắn.')
+        getattr(st, kind)(f'Mức nguy cơ: {level}')
+        st.metric('Tỷ lệ bỏ học của các lượt học tương tự', pct(rate),
+                  delta=f'{(rate - calibration()["base"]) * 100:+.1f} điểm so với tỷ lệ chung'.replace('.', ','),
+                  delta_color='inverse')
+        st.caption(f'Tính trên {size:,} lượt học có đặc điểm giống vậy trong tập huấn luyện.'.replace(',', '.'))
+        with st.expander('Kết quả gốc của mô hình'):
+            st.write('Nhãn dự đoán ở ngưỡng 0,5: ' + ('có nguy cơ bỏ học' if pred == 1 else 'chưa dự đoán bỏ học'))
+            st.write('Điểm đầu ra lớp Withdrawn: ' + pct(score))
+            st.caption('Điểm gốc không phải xác suất bỏ học. Cây dùng class_weight balanced nên điểm bị đẩy lên, '
+                       'Naive Bayes thì cho điểm rất cực đoan.')
+    return rate
+
+
+def summary_card(rates: dict, actual=None):
+    base = calibration()['base']
+    st.info(f'Tỷ lệ bỏ học chung của các lượt học còn học tại ngày 28 là {pct(base)}. '
+            'Mức thấp là dưới 15%, mức trung bình từ 15% đến dưới 25%, mức cao từ 25% trở lên.')
+    if len(rates) == 2 and len({risk_level(r)[0] for r in rates.values()}) > 1:
+        st.warning('Hai mô hình đang cho mức nguy cơ khác nhau, nên xem kết quả này một cách thận trọng.')
+    if actual is not None:
+        st.write('Kết quả thực tế của mẫu này: ' + ('**Withdrawn**' if actual == 1 else '**không bỏ học**'))
+    st.caption('Dữ liệu 4 tuần đầu chỉ phân biệt được một phần. Trên tập kiểm tra, với Decision Tree cải tiến, '
+               'nhóm mức cao có 23,8% bỏ học thật, nhóm mức thấp có 13,3%. Kết quả dùng để ưu tiên hỏi thăm, '
+               'không dùng để kết luận một sinh viên chắc chắn sẽ bỏ học.')
 
 
 def compact_metrics():
@@ -292,7 +385,7 @@ st.markdown(
         <h1>🌸 Dự đoán nguy cơ bỏ học</h1>
         <p>
             Ứng dụng này chỉ tập trung vào chức năng dự đoán từ dữ liệu 4 tuần đầu của OULAD.
-            Bạn có thể nhập dữ liệu thủ công hoặc dùng một mẫu ẩn danh để xem kết quả từ hai mô hình đã huấn luyện.
+            Bạn có thể nhập dữ liệu thủ công hoặc dùng một mẫu ẩn danh. Kết quả được quy đổi thành tỷ lệ bỏ học thực tế của các lượt học tương tự và chia thành ba mức nguy cơ.
         </p>
     </div>
     """,
@@ -302,23 +395,44 @@ st.markdown(
 source = st.radio('Chọn nguồn đầu vào', ['Nhập tay', 'Mẫu có sẵn (ẩn danh)'], horizontal=True)
 values = {}
 
+actual = None
+
 if source == 'Mẫu có sẵn (ẩn danh)':
     try:
-        samples = sample_features()
-        pick_col1, pick_col2 = st.columns([1, 2])
-        with pick_col1:
-            idx = st.number_input('Chọn số thứ tự mẫu', min_value=1, max_value=len(samples), value=1, step=1)
-        values = samples.iloc[int(idx) - 1].to_dict()
+        data = early_data()
+        f1, f2 = st.columns(2)
+        with f1:
+            only_test = st.checkbox('Chỉ lấy mẫu trong tập kiểm tra', value=True,
+                                    help='Tập kiểm tra là những lượt học mô hình chưa thấy khi huấn luyện.')
+        with f2:
+            outcome = st.selectbox('Kết quả thực tế của mẫu', ['Tất cả', 'Withdrawn', 'Không bỏ học'])
+        pool = data[data['tap'] == 'test'] if only_test else data
+        if outcome != 'Tất cả':
+            pool = pool[pool['withdrawn'] == (1 if outcome == 'Withdrawn' else 0)]
+        pool = pool.reset_index(drop=True)
+        if 'sample_idx' not in st.session_state:
+            st.session_state.sample_idx = 1
+        st.session_state.sample_idx = min(st.session_state.sample_idx, len(pool))
+        pick_col1, pick_col2 = st.columns([1, 1])
         with pick_col2:
-            st.caption('Mẫu này đã được ẩn danh và chỉ dùng để minh họa cách dự đoán.')
+            st.write('')
+            if st.button('Lấy mẫu ngẫu nhiên', width='stretch'):
+                st.session_state.sample_idx = int(np.random.randint(1, len(pool) + 1))
+        with pick_col1:
+            idx = st.number_input(f'Chọn số thứ tự mẫu (1 đến {len(pool):,})'.replace(',', '.'),
+                                  min_value=1, max_value=len(pool), step=1, key='sample_idx')
+        row = pool.iloc[int(idx) - 1]
+        values = {c: int(row[c]) for c in FEATURES}
+        actual = int(row['withdrawn'])
+        st.caption('Mẫu đã ẩn danh, chỉ dùng để minh họa và đối chiếu với kết quả thực tế.')
         pretty = pd.DataFrame([
             {
-                'Tổng lượt nhấp 4 tuần': int(values['clicks_4w']),
-                'Tổng ngày hoạt động 4 tuần': int(values['days_4w']),
-                'Số tài nguyên khác nhau': int(values['sites_4w']),
-                'Số loại tài nguyên': int(values['types_4w']),
-                'Số bài đã nộp': int(values['submissions_4w']),
-                'Số ngày nộp bài': int(values['submission_days_4w']),
+                'Tổng lượt nhấp 4 tuần': values['clicks_4w'],
+                'Tổng ngày hoạt động 4 tuần': values['days_4w'],
+                'Số tài nguyên khác nhau': values['sites_4w'],
+                'Số loại tài nguyên': values['types_4w'],
+                'Số bài đã nộp': values['submissions_4w'],
+                'Số ngày nộp bài': values['submission_days_4w'],
             }
         ])
         st.dataframe(pretty, width='stretch', hide_index=True)
@@ -343,15 +457,20 @@ if st.button('Dự đoán ngay', type='primary', width='stretch', disabled=not c
         for e in errors:
             st.error(e)
     else:
+        for w in range_warnings(values):
+            st.warning(w)
         st.markdown("<div class='section-title'>🌟 Kết quả dự đoán</div>", unsafe_allow_html=True)
         names = list(MODELS.keys()) if choice == 'So sánh cả hai' else [choice]
         cols = st.columns(len(names))
+        rates = {}
         for name, col in zip(names, cols):
             with col:
                 try:
-                    prediction_card(name, values)
+                    rates[name] = prediction_card(name, values)
                 except Exception as exc:
                     st.error(f'Không dự đoán được bằng {name}: {exc}')
+        if rates:
+            summary_card(rates, actual)
 
 compact_metrics()
 
